@@ -1,9 +1,9 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Replace OWNER_UID with the UID of the one authorized owner account.
+    // Only this owner account can access donor data.
     function isOwner() {
-      return request.auth != null && request.auth.uid == "OWNER_UID";
+      return request.auth != null && request.auth.uid == "yMGmwuBknORBVF0rIyK7AwgSoSj1";
     }
 
     match /admins/{uid} {
