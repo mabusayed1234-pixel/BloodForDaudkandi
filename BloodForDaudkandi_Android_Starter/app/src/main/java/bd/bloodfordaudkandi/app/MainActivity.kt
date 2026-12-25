@@ -220,17 +220,16 @@ fun DonorScreen(
                 items(filtered, key = { it.id }) { donor ->
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Row(Modifier.weight(1f), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                    Text(donor.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                                    TextButton(onClick = { copyToClipboard(context, "ডোনারের নাম", donor.name) }) { Text("নাম কপি") }
-                                }
-                                AssistChip(onClick = { group = donor.bloodGroup }, label = { Text(donor.bloodGroup) })
-                            }
-                            Text("এলাকা: ${donor.area}")
                             Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                Text("মোবাইল: ${donor.phone}", modifier = Modifier.weight(1f))
-                                TextButton(onClick = { copyToClipboard(context, "মোবাইল নম্বর", donor.phone) }) { Text("নম্বর কপি") }
+                                Column(Modifier.weight(1f)) {
+                                    Text(donor.name, style = MaterialTheme.typography.titleMedium)
+                                    AssistChip(onClick = { group = donor.bloodGroup }, label = { Text(donor.bloodGroup) })
+                                    Text("এলাকা: ${donor.area}")
+                                    Text("মোবাইল: ${donor.phone}")
+                                }
+                                OutlinedButton(onClick = {
+                                    copyToClipboard(context, "ডোনারের তথ্য", "নাম: ${donor.name}\nরক্তের গ্রুপ: ${donor.bloodGroup}\nমোবাইল: ${donor.phone}")
+                                }) { Text("কপি") }
                             }
                             Text("সর্বশেষ রক্তদান: ${donor.lastDonation.ifBlank { "তথ্য নেই" }}")
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
