@@ -9,7 +9,12 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
@@ -27,6 +32,9 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
@@ -60,7 +68,8 @@ fun BloodApp() {
     var editing by remember { mutableStateOf<Donor?>(null) }
     val scope = rememberCoroutineScope()
 
-    fun loadDonors() {
+    DisposableEffect(user?.uid) {
+        val registration = if (user == null) null else {
         loading = true
         db.collection("donors").orderBy("name", Query.Direction.ASCENDING)
             .addSnapshotListener { snap, e ->
@@ -78,10 +87,8 @@ fun BloodApp() {
                     )
                 } ?: emptyList()
             }
-    }
-
-    LaunchedEffect(user?.uid) {
-        if (user != null) loadDonors()
+        }
+        onDispose { registration?.remove() }
     }
 
     MaterialTheme(colorScheme = lightColorScheme(primary = androidx.compose.ui.graphics.Color(0xFFB71C1C))) {
@@ -114,7 +121,7 @@ fun BloodApp() {
                         catch (e: Exception) { error = e.localizedMessage ?: "মুছতে সমস্যা হয়েছে" }
                     }
                 },
-                onLogout = { auth.signOut(); user = null; donors = emptyList() }
+                onLogout = { auth.signOut(); user = null; donors = emptyList(); error = ""; showForm = false }
             )
             if (showForm) {
                 DonorForm(
@@ -147,12 +154,15 @@ fun BloodApp() {
 fun LoginScreen(onLogin: (String, String) -> Unit, loading: Boolean, error: String) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
         Text("🩸 Blood for Daudkandi", style = MaterialTheme.typography.headlineMedium)
         Text("অ্যাডমিন লগইন", style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(16.dp))
         OutlinedTextField(email, { email = it }, label = { Text("ইমেইল") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(password, { password = it }, label = { Text("পাসওয়ার্ড") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+        OutlinedTextField(password, { password = it }, label = { Text("পাসওয়ার্ড") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+            trailingIcon = { TextButton(onClick = { showPassword = !showPassword }) { Text(if (showPassword) "লুকান" else "দেখুন") } })
         if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
         Spacer(Modifier.height(12.dp))
         Button(onClick = { onLogin(email, password) }, enabled = !loading && email.isNotBlank() && password.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
@@ -176,6 +186,17 @@ fun DonorScreen(
         (search.isBlank() || it.name.contains(search, true) || it.area.contains(search, true) || it.phone.contains(search))
     }
     val context = LocalContext.current
+    var pendingDelete by remember { mutableStateOf<Donor?>(null) }
+
+    pendingDelete?.let { donor ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("ডোনার মুছবেন?") },
+            text = { Text("${donor.name} (${donor.phone}) এর তথ্য স্থায়ীভাবে মুছে যাবে।") },
+            confirmButton = { TextButton(onClick = { pendingDelete = null; onDelete(donor) }) { Text("মুছুন") } },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("বাতিল") } }
+        )
+    }
 
     Scaffold(
         topBar = {
@@ -190,11 +211,8 @@ fun DonorScreen(
             Text("মোট ডোনার: ${donors.size}", style = MaterialTheme.typography.titleLarge)
             OutlinedTextField(search, { search = it }, label = { Text("নাম, এলাকা বা মোবাইল দিয়ে খুঁজুন") }, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                groups.take(5).forEach { g -> FilterChip(selected = group == g, onClick = { group = g }, label = { Text(g) }) }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                groups.drop(5).forEach { g -> FilterChip(selected = group == g, onClick = { group = g }, label = { Text(g) }) }
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                groups.forEach { g -> FilterChip(selected = group == g, onClick = { group = g }, label = { Text(g) }) }
             }
             if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -221,7 +239,7 @@ fun DonorScreen(
                                     context.startActivity(intent)
                                 }) { Icon(Icons.Default.Call, contentDescription = null); Text("কল") }
                                 IconButton(onClick = { onEdit(donor) }) { Icon(Icons.Default.Edit, contentDescription = "সম্পাদনা") }
-                                IconButton(onClick = { onDelete(donor) }) { Icon(Icons.Default.Delete, contentDescription = "মুছুন") }
+                                IconButton(onClick = { pendingDelete = donor }) { Icon(Icons.Default.Delete, contentDescription = "মুছুন") }
                             }
                         }
                     }
@@ -242,13 +260,18 @@ fun DonorForm(initial: Donor?, onDismiss: () -> Unit, onSave: (Donor) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     val groups = listOf("A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-")
 
+    val cleanPhone = normalizePhone(phone)
+    val cleanDate = toEnglishDigits(last.trim())
+    val phoneOk = Regex("01[3-9][0-9]{8}").matches(cleanPhone)
+    val dateOk = cleanDate.isEmpty() || isValidPastDate(cleanDate)
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (initial == null) "নতুন ডোনার" else "ডোনারের তথ্য সম্পাদনা") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(name, { name = it }, label = { Text("পূর্ণ নাম *") })
-                OutlinedTextField(phone, { phone = it }, label = { Text("মোবাইল নম্বর *") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+                OutlinedTextField(phone, { phone = it }, label = { Text("মোবাইল নম্বর *") }, isError = phone.isNotBlank() && !phoneOk, supportingText = { if (phone.isNotBlank() && !phoneOk) Text("সঠিক ১১ ডিজিটের নম্বর দিন") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
                 Box {
                     OutlinedButton(onClick = { expanded = true }) { Text("রক্তের গ্রুপ: $group") }
                     DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
@@ -256,7 +279,7 @@ fun DonorForm(initial: Donor?, onDismiss: () -> Unit, onSave: (Donor) -> Unit) {
                     }
                 }
                 OutlinedTextField(area, { area = it }, label = { Text("এলাকা / ঠিকানা") })
-                OutlinedTextField(last, { last = it }, label = { Text("সর্বশেষ রক্তদানের তারিখ (যেমন 2026-10-15)") })
+                OutlinedTextField(last, { last = it }, label = { Text("সর্বশেষ রক্তদানের তারিখ (যেমন 2026-10-15)") }, isError = !dateOk, supportingText = { if (!dateOk) Text("বছর-মাস-দিন আকারে সঠিক তারিখ দিন") })
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Checkbox(active, { active = it }); Text("সক্রিয় ডোনার")
                 }
@@ -264,14 +287,33 @@ fun DonorForm(initial: Donor?, onDismiss: () -> Unit, onSave: (Donor) -> Unit) {
         },
         confirmButton = {
             TextButton(
-                enabled = name.isNotBlank() && phone.isNotBlank(),
-                onClick = { onSave(Donor(initial?.id ?: "", name, phone, group, area, last, active)) }
+                enabled = name.isNotBlank() && phoneOk && dateOk,
+                onClick = { onSave(Donor(initial?.id ?: "", name, cleanPhone, group, area, cleanDate, active)) }
             ) { Text("সংরক্ষণ") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("বাতিল") } }
     )
 }
 
+
+private fun toEnglishDigits(value: String): String =
+    value.map { if (it in '\u09E6'..'\u09EF') '0' + (it - '\u09E6') else it }.joinToString("")
+
+private fun normalizePhone(value: String): String {
+    val digits = toEnglishDigits(value).filterNot { it == ' ' || it == '-' }
+    return when {
+        digits.startsWith("+880") -> "0" + digits.removePrefix("+880")
+        digits.startsWith("880") -> "0" + digits.removePrefix("880")
+        else -> digits
+    }
+}
+
+private fun isValidPastDate(value: String): Boolean {
+    if (!Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}").matches(value)) return false
+    val format = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { isLenient = false }
+    val date = runCatching { format.parse(value) }.getOrNull() ?: return false
+    return !date.after(Date())
+}
 
 private fun copyToClipboard(context: Context, label: String, value: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
