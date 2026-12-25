@@ -9,7 +9,19 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -19,9 +31,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -37,6 +46,25 @@ import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+
+private val BloodRed = Color(0xFFC62828)
+private val DarkRed = Color(0xFF8E0000)
+private val Navy = Color(0xFF0D1B54)
+private val SoftPink = Color(0xFFFFF5F5)
+private val HeaderBrush = Brush.verticalGradient(listOf(DarkRed, BloodRed))
+private val BloodColors = lightColorScheme(
+    primary = BloodRed,
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFFFDAD6),
+    onPrimaryContainer = DarkRed,
+    secondaryContainer = Color(0xFFFFDAD6),
+    onSecondaryContainer = DarkRed,
+    background = SoftPink,
+    surface = Color.White,
+    surfaceVariant = Color(0xFFFFEDEC),
+    surfaceContainerHigh = Color.White,
+    surfaceContainerHighest = Color.White
+)
 
 data class Donor(
     val id: String = "",
@@ -91,7 +119,7 @@ fun BloodApp() {
         onDispose { registration?.remove() }
     }
 
-    MaterialTheme(colorScheme = lightColorScheme(primary = androidx.compose.ui.graphics.Color(0xFFB71C1C))) {
+    MaterialTheme(colorScheme = BloodColors) {
         if (user == null) {
             LoginScreen(
                 onLogin = { email, password ->
@@ -155,24 +183,39 @@ fun LoginScreen(onLogin: (String, String) -> Unit, loading: Boolean, error: Stri
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
-        Text("🩸 Blood for Daudkandi", style = MaterialTheme.typography.headlineMedium)
-        Text("অ্যাডমিন লগইন", style = MaterialTheme.typography.titleLarge)
+    Column(
+        Modifier.fillMaxSize().background(HeaderBrush).systemBarsPadding().imePadding()
+            .verticalScroll(rememberScrollState()).padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
         Spacer(Modifier.height(16.dp))
-        OutlinedTextField(email, { email = it }, label = { Text("ইমেইল") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(password, { password = it }, label = { Text("পাসওয়ার্ড") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-            trailingIcon = { TextButton(onClick = { showPassword = !showPassword }) { Text(if (showPassword) "লুকান" else "দেখুন") } })
-        if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
-        Spacer(Modifier.height(12.dp))
-        Button(onClick = { onLogin(email, password) }, enabled = !loading && email.isNotBlank() && password.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
-            Text(if (loading) "অপেক্ষা করুন..." else "লগইন")
+        Image(painterResource(R.drawable.logo), contentDescription = "Blood for Daudkandi", modifier = Modifier.size(200.dp))
+        Spacer(Modifier.height(24.dp))
+        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("অ্যাডমিন লগইন", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Navy, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(email, { email = it }, label = { Text("ইমেইল") }, singleLine = true, shape = RoundedCornerShape(14.dp),
+                    leadingIcon = { Icon(Icons.Default.Email, null) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(password, { password = it }, label = { Text("পাসওয়ার্ড") }, singleLine = true, shape = RoundedCornerShape(14.dp),
+                    leadingIcon = { Icon(Icons.Default.Lock, null) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { showPassword = !showPassword }) {
+                            Icon(if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility, contentDescription = "পাসওয়ার্ড দেখুন বা লুকান")
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth())
+                if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
+                Button(onClick = { onLogin(email, password) }, enabled = !loading && email.isNotBlank() && password.isNotBlank(), modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                    Text(if (loading) "অপেক্ষা করুন..." else "লগইন", style = MaterialTheme.typography.titleMedium)
+                }
+            }
         }
-        Text("নতুন অ্যাডমিন অ্যাকাউন্ট অনুমোদিত সুপার অ্যাডমিন Firebase Console থেকে তৈরি করবেন।", style = MaterialTheme.typography.bodySmall)
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DonorScreen(
     donors: List<Donor>, error: String, loading: Boolean,
@@ -185,7 +228,6 @@ fun DonorScreen(
         (group == "সব" || it.bloodGroup == group) &&
         (search.isBlank() || it.name.contains(search, true) || it.area.contains(search, true) || it.phone.contains(search))
     }
-    val context = LocalContext.current
     var pendingDelete by remember { mutableStateOf<Donor?>(null) }
 
     pendingDelete?.let { donor ->
@@ -199,52 +241,129 @@ fun DonorScreen(
     }
 
     Scaffold(
+        containerColor = SoftPink,
         topBar = {
-            TopAppBar(
-                title = { Text("Blood for Daudkandi") },
-                actions = { TextButton(onClick = onLogout) { Text("লগআউট") } }
-            )
-        },
-        floatingActionButton = { FloatingActionButton(onClick = onAdd, containerColor = MaterialTheme.colorScheme.primary) { Text("+") } }
-    ) { pad ->
-        Column(Modifier.padding(pad).padding(16.dp)) {
-            Text("মোট ডোনার: ${donors.size}", style = MaterialTheme.typography.titleLarge)
-            OutlinedTextField(search, { search = it }, label = { Text("নাম, এলাকা বা মোবাইল দিয়ে খুঁজুন") }, modifier = Modifier.fillMaxWidth())
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                groups.forEach { g -> FilterChip(selected = group == g, onClick = { group = g }, label = { Text(g) }) }
+            Row(
+                Modifier.fillMaxWidth().background(HeaderBrush).statusBarsPadding().padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(Modifier.size(56.dp).background(Color.White, CircleShape).padding(6.dp)) {
+                    Image(painterResource(R.drawable.logo), contentDescription = null, modifier = Modifier.fillMaxSize())
+                }
+                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    Text("Blood for Daudkandi", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("রক্ত দিন, জীবন বাঁচান", color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                }
+                IconButton(onClick = onLogout) { Icon(Icons.Default.ExitToApp, contentDescription = "লগআউট", tint = Color.White) }
             }
-            if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
-            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(filtered, key = { it.id }) { donor ->
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(12.dp)) {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(donor.name, style = MaterialTheme.typography.titleMedium)
-                                    AssistChip(onClick = { group = donor.bloodGroup }, label = { Text(donor.bloodGroup) })
-                                    Text("এলাকা: ${donor.area}")
-                                    Text("মোবাইল: ${donor.phone}")
-                                }
-                                OutlinedButton(onClick = {
-                                    copyToClipboard(context, "ডোনারের তথ্য", "নাম: ${donor.name}\nরক্তের গ্রুপ: ${donor.bloodGroup}\nমোবাইল: ${donor.phone}")
-                                }) { Text("কপি") }
-                            }
-                            Text("সর্বশেষ রক্তদান: ${donor.lastDonation.ifBlank { "তথ্য নেই" }}")
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = {
-                                    val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${donor.phone}"))
-                                    context.startActivity(intent)
-                                }) { Icon(Icons.Default.Call, contentDescription = null); Text("কল") }
-                                IconButton(onClick = { onEdit(donor) }) { Icon(Icons.Default.Edit, contentDescription = "সম্পাদনা") }
-                                IconButton(onClick = { pendingDelete = donor }) { Icon(Icons.Default.Delete, contentDescription = "মুছুন") }
-                            }
-                        }
+        },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = onAdd,
+                icon = { Icon(Icons.Default.Add, null) },
+                text = { Text("নতুন ডোনার") },
+                containerColor = BloodRed, contentColor = Color.White
+            )
+        }
+    ) { pad ->
+        LazyColumn(
+            Modifier.padding(pad).fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    StatCard("মোট ডোনার", donors.size, Icons.Default.Person, Modifier.weight(1f))
+                    StatCard("সক্রিয় ডোনার", donors.count { it.active }, Icons.Default.Favorite, Modifier.weight(1f))
+                }
+            }
+            item {
+                OutlinedTextField(search, { search = it }, placeholder = { Text("নাম, এলাকা বা মোবাইল খুঁজুন") }, singleLine = true,
+                    leadingIcon = { Icon(Icons.Default.Search, null) }, shape = RoundedCornerShape(28.dp),
+                    colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Color.White, unfocusedContainerColor = Color.White),
+                    modifier = Modifier.fillMaxWidth())
+            }
+            item {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    groups.forEach { g ->
+                        FilterChip(selected = group == g, onClick = { group = g }, label = { Text(g, fontWeight = FontWeight.Bold) },
+                            shape = CircleShape,
+                            colors = FilterChipDefaults.filterChipColors(containerColor = Color.White, selectedContainerColor = BloodRed, selectedLabelColor = Color.White))
                     }
                 }
             }
+            if (error.isNotBlank()) item { Text(error, color = MaterialTheme.colorScheme.error) }
+            if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            if (!loading && filtered.isEmpty()) item {
+                Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Default.Bloodtype, null, tint = BloodRed, modifier = Modifier.size(72.dp))
+                    Text("কোনো ডোনার পাওয়া যায়নি", color = Navy)
+                }
+            }
+            items(filtered, key = { it.id }) { donor ->
+                DonorCard(donor, onEdit = { onEdit(donor) }, onDelete = { pendingDelete = donor })
+            }
         }
+    }
+}
+
+@Composable
+private fun StatCard(label: String, count: Int, icon: ImageVector, modifier: Modifier) {
+    Card(modifier, shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(3.dp)) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = BloodRed, modifier = Modifier.size(32.dp))
+            Column(Modifier.padding(start = 10.dp)) {
+                Text("$count", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Navy)
+                Text(label, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DonorCard(donor: Donor, onEdit: () -> Unit, onDelete: () -> Unit) {
+    val context = LocalContext.current
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(3.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(56.dp).background(HeaderBrush, CircleShape), contentAlignment = Alignment.Center) {
+                    Text(donor.bloodGroup, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+                }
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Text(donor.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Navy)
+                    Text(donor.phone, style = MaterialTheme.typography.bodyLarge)
+                    if (!donor.active) Text("নিষ্ক্রিয়", style = MaterialTheme.typography.labelMedium, color = Color.Gray)
+                }
+                FilledTonalButton(onClick = {
+                    copyToClipboard(context, "ডোনারের তথ্য", "নাম: ${donor.name}\nরক্তের গ্রুপ: ${donor.bloodGroup}\nমোবাইল: ${donor.phone}")
+                }, contentPadding = PaddingValues(horizontal = 12.dp)) {
+                    Icon(Icons.Default.ContentCopy, null, Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("কপি")
+                }
+            }
+            InfoLine(Icons.Default.LocationOn, donor.area.ifBlank { "এলাকা দেওয়া নেই" })
+            InfoLine(Icons.Default.DateRange, "সর্বশেষ রক্তদান: ${donor.lastDonation.ifBlank { "তথ্য নেই" }}")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Button(onClick = {
+                    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${donor.phone}")))
+                }, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Default.Call, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("কল করুন")
+                }
+                IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, contentDescription = "সম্পাদনা", tint = Navy) }
+                IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, contentDescription = "মুছুন", tint = BloodRed) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InfoLine(icon: ImageVector, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = BloodRed, modifier = Modifier.size(18.dp))
+        Text(text, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodyMedium)
     }
 }
 
